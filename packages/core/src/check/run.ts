@@ -43,6 +43,7 @@ export interface CheckOptions {
   rekor?: boolean | undefined;
   tufCachePath?: string | undefined;
   keepVolume?: boolean | undefined;
+  toolVersion?: string | undefined;
   timeouts?: Partial<StageTimeouts> | undefined;
   memory?: string | undefined;
   log?: ((line: string) => void) | undefined;
@@ -98,8 +99,13 @@ export interface DiffReport {
   problems: { release: string[]; rebuild: string[] };
 }
 
+/** Schema version of the JSON report; bumped only when its shape changes incompatibly. */
+export const REPORT_VERSION = 1;
+
 /** Everything the CLI and the Action print. No tarball bytes, nothing secret. */
 export interface CheckReport {
+  reportVersion: number;
+  releaseproof?: string | undefined;
   package: {
     name: string;
     version: string;
@@ -363,6 +369,8 @@ export async function runCheck(
   });
 
   return {
+    reportVersion: REPORT_VERSION,
+    ...(options.toolVersion ? { releaseproof: options.toolVersion } : {}),
     package: {
       name: artifact.name,
       version: artifact.version,

@@ -75208,6 +75208,7 @@ var defaultDeps = {
   findRekorProvenance,
   rebuildPackage
 };
+var REPORT_VERSION = 1;
 function rebuildReport(rebuild, durationMs, keepVolume) {
   return {
     status: rebuild.status,
@@ -75403,6 +75404,8 @@ async function runCheck(options, deps = defaultDeps) {
     expectations: { repository: options.repository }
   });
   return {
+    reportVersion: REPORT_VERSION,
+    ...options.toolVersion ? { releaseproof: options.toolVersion } : {},
     package: {
       name: artifact.name,
       version: artifact.version,
@@ -75627,6 +75630,45 @@ Verdict: ${verdict.summary}
   }
   return out;
 }
+
+// ../packages/cli/package.json
+var package_default = {
+  name: "releaseproof",
+  version: "0.2.2",
+  description: "Verify that an npm release matches its source before you approve it.",
+  license: "MIT",
+  author: "Ujjwal Verma",
+  repository: {
+    type: "git",
+    url: "git+https://github.com/ujjwalv01/releaseproof.git",
+    directory: "packages/cli"
+  },
+  type: "module",
+  bin: {
+    releaseproof: "./dist/index.js"
+  },
+  files: [
+    "dist"
+  ],
+  engines: {
+    node: ">=22.12.0"
+  },
+  scripts: {
+    build: "tsup",
+    typecheck: "tsc -p tsconfig.json"
+  },
+  dependencies: {
+    commander: "^15.0.0",
+    diff: "catalog:",
+    execa: "catalog:",
+    sigstore: "catalog:",
+    tar: "catalog:"
+  },
+  devDependencies: {
+    "@releaseproof/core": "workspace:*",
+    tsup: "^9.0.0"
+  }
+};
 
 // src/inputs.ts
 import { readFileSync as readFileSync5 } from "fs";
@@ -76031,7 +76073,7 @@ await runAction({
     const { data } = await octokit.rest.issues.create({ ...context3.repo, title, body, labels });
     return data.html_url;
   },
-  check: (options) => runCheck(options)
+  check: (options) => runCheck({ ...options, toolVersion: options.toolVersion ?? package_default.version })
 });
 /*! Bundled license information:
 

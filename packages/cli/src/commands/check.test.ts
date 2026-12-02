@@ -7,6 +7,7 @@ import { runCheckCommand } from "./check.js";
 
 function fakeReport(exitCode: 0 | 1 | 2): CheckReport {
   return {
+    reportVersion: 1,
     package: {
       name: "x",
       version: "1.0.0",
@@ -67,6 +68,7 @@ describe("runCheckCommand", () => {
       nodeMajor: 22,
       keepVolume: true,
       rekor: false,
+      toolVersion: expect.stringMatching(/^\d+\.\d+\.\d+/),
     });
     expect(err).toEqual(["… fetching x@1.0.0\n"]);
     expect(out.join("")).toContain("Verdict: summary");
