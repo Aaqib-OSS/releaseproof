@@ -228,6 +228,7 @@ async function provenanceFromRekor(
         expectedRepository: options.repository,
         offline: options.offline,
         tufCachePath: options.tufCachePath,
+        onProgress: log,
       },
     );
     return found.provenance ?? withNotes(found.notes);
@@ -265,6 +266,7 @@ export async function runCheck(
     token: options.token,
     env: options.env,
     npmrcPaths: options.npmrcPaths,
+    onProgress: log,
   };
 
   let artifact: ReleaseArtifact;
