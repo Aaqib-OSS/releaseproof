@@ -388,3 +388,26 @@ These images may be shared with other projects. [Removing a tag](https://docs.do
 does not necessarily remove shared image data or reclaim all its displayed size. Do not
 force removal of an image in use. The next check that needs a removed image downloads it
 again.
+
+## How do I reproduce a past check with the exact same image?
+
+The default rebuild image (`node:<major>-bookworm`) is a moving tag. Over time, a newer `npm`
+inside that tag can pack a tarball differently than when an older check ran.
+
+Every JSON report records the exact image that was used in `rebuild.imageDigest`, already in the
+form `node@sha256:<64 hex digits>`. Pass that value as it is to `--image` to pin the same image.
+The text report's `image digest` line shortens the digest, so copy it from the JSON report:
+
+
+In the GitHub Action, pass the same digest-pinned reference via the `image` input:
+
+```yaml
+- uses: ujjwalv01/releaseproof@v0.2.2 # or pin the commit SHA of the tag
+  with:
+    package: <pkg>@<version>
+    image: node@sha256:<64 hex digits>
+```
+
+`--image` and the `image` input accept this form, as well as `node:<tag>@sha256:<digest>` and
+images from other registries, as long as the digest has all 64 hex digits. The report then shows
+the pinned reference in `rebuild.image`.
