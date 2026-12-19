@@ -75928,6 +75928,12 @@ function parseInputs(getInput2, context4) {
       `Input "report-path" must be a relative path inside the workspace, got "${reportPath}"`
     );
   }
+  const badgePathInput = getInput2("badge-path").trim();
+  if (badgePathInput && (path11.isAbsolute(badgePathInput) || badgePathInput.split(/[\\/]/).includes(".."))) {
+    throw new ToolError(
+      `Input "badge-path" must be a relative path inside the workspace, got "${badgePathInput}"`
+    );
+  }
   return {
     spec,
     stageId: stageInput || void 0,
@@ -75943,11 +75949,49 @@ function parseInputs(getInput2, context4) {
     createIssue: createIssueInput === "true",
     issueLabels: getInput2("issue-labels").split(",").map((label) => label.trim()).filter((label) => label !== ""),
     reportPath,
+    badgePath: badgePathInput || void 0,
     token: getInput2("token")
   };
 }
 
 // src/report.ts
+function badgeVersion(report) {
+  try {
+    return parseSpec(`${report.package.name}@${report.package.version}`).version;
+  } catch {
+    return void 0;
+  }
+}
+function renderBadge(report) {
+  const version = badgeVersion(report);
+  const suffix = version ? ` ${version}` : "";
+  switch (report.verdict.status) {
+    case "matches-source":
+      return {
+        schemaVersion: 1,
+        label: "releaseproof",
+        message: `matches source${suffix}`,
+        color: "brightgreen"
+      };
+    case "differs-from-source":
+      return {
+        schemaVersion: 1,
+        label: "releaseproof",
+        message: `differs from source${suffix}`,
+        color: "red"
+      };
+    case "could-not-verify":
+      return {
+        schemaVersion: 1,
+        label: "releaseproof",
+        message: `could not verify${suffix}`,
+        color: "lightgrey"
+      };
+  }
+}
+function renderToolErrorBadge() {
+  return { schemaVersion: 1, label: "releaseproof", message: "error", color: "lightgrey" };
+}
 function issueTitle(report) {
   const verdict = HEADINGS[report.verdict.status].replace(/^\S+\s/, "");
   return `releaseproof: ${packageLabel(report) ?? UNNAMED_PACKAGE} ${verdict}`;
@@ -76053,6 +76097,10 @@ async function runAction(io2) {
       io2.setOutput("summary", error2.message);
       const markdown2 = renderToolErrorMarkdown(error2.message, { runUrl: io2.context.runUrl });
       await io2.writeSummary(markdown2);
+      if (inputs.badgePath) {
+        io2.writeFile(inputs.badgePath, `${JSON.stringify(renderToolErrorBadge(), null, 2)}
+`);
+      }
       if (inputs.createIssue) {
         await reportIssue(io2, {
           token: inputs.token,
@@ -76069,6 +76117,10 @@ async function runAction(io2) {
   const text = formatReport(report);
   io2.writeFile(inputs.reportPath, `${JSON.stringify(report, null, 2)}
 `);
+  if (inputs.badgePath) {
+    io2.writeFile(inputs.badgePath, `${JSON.stringify(renderBadge(report), null, 2)}
+`);
+  }
   io2.setOutput("verdict", report.verdict.status);
   io2.setOutput("exit-code", String(report.verdict.exitCode));
   io2.setOutput("summary", report.verdict.summary);
