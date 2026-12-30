@@ -7,6 +7,11 @@ import { ToolError } from "../errors.js";
  */
 export interface Expectations {
   repository?: string | undefined;
+  /**
+   * Where `repository` comes from: `--repo`, or the policy file of the source commit when the
+   * option was not given. It defaults to the option.
+   */
+  repositoryFrom?: "option" | "policy" | undefined;
   /** A workflow path as the certificate names it, e.g. `.github/workflows/release.yml`. */
   workflow?: string | undefined;
   /** A full ref or a pattern for one, e.g. `refs/heads/main` or `refs/tags/v*`. */

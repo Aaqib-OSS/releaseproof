@@ -128,6 +128,8 @@ describe("parseInputs", () => {
       [{ "fail-on": "sometimes" }, /non-zero, differs or never/],
       [{ "create-issue": "yes" }, /true or false/],
       [{ rekor: "sometimes" }, /Input "rekor" must be true or false/],
+      [{ policy: "sometimes" }, /Input "policy" must be true or false/],
+      [{ policy: "0" }, /Input "policy" must be true or false/],
       [{ workflow: "release.yml" }, /Input "workflow" must be the path of a workflow file/],
       [{ workflow: "/abs/.github/workflows/release.yml" }, /Input "workflow" must be the path/],
       [{ workflow: ".github/workflows/../../x.yml" }, /Input "workflow" must be the path/],
@@ -178,6 +180,16 @@ describe("parseInputs with a stage id", () => {
   ])("parses rekor input %j to %j", (rekor, expected) => {
     const parsed = parseInputs(inputs({ rekor }), context());
     expect(parsed.rekor).toBe(expected);
+  });
+
+  it.each([
+    ["false", false],
+    ["FALSE", false],
+    ["true", true],
+    [" True ", true],
+    ["", true],
+  ])("parses policy input %j to %j", (policy, expected) => {
+    expect(parseInputs(inputs({ policy }), context()).policy).toBe(expected);
   });
 
   it("reads the expected workflow and ref, and expects none when they are empty", () => {

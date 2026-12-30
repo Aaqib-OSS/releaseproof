@@ -60,6 +60,23 @@ describe("releaseproof CLI", () => {
     expect(help).toContain("--patch-lines <n>");
   });
 
+  it("has --no-policy, which is on unless the option is given", async () => {
+    const check = createProgram().commands.find((command) => command.name() === "check");
+    expect(check?.helpInformation()).toContain("--no-policy");
+    const parse = async (...args: string[]) => {
+      const program = createProgram();
+      const command = program.commands.find((candidate) => candidate.name() === "check");
+      let seen: unknown;
+      command?.action((_spec: unknown, options: { policy?: boolean }) => {
+        seen = options.policy;
+      });
+      await program.parseAsync(["node", "releaseproof", "check", "x@1.0.0", ...args]);
+      return seen;
+    };
+    expect(await parse()).toBe(true);
+    expect(await parse("--no-policy")).toBe(false);
+  });
+
   it("offers --workflow and --ref with what a mismatch means", () => {
     const check = createProgram().commands.find((command) => command.name() === "check");
     const help = check?.helpInformation().replace(/\s+/g, " ");

@@ -58,6 +58,10 @@ export function createProgram(): Command {
       "skip looking up a staged version's provenance in the Rekor transparency log (the lookup sends Rekor the tarball's SHA-512)",
     )
     .option(
+      "--no-policy",
+      "do not use releaseproof.json from the source commit (its build settings, expected repository and acknowledged differences)",
+    )
+    .option(
       "--no-rebuild",
       "skip the rebuild: verify provenance and run the rules that need no rebuild, without Docker; the verdict is then always COULD NOT VERIFY (exit code 2)",
     )

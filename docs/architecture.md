@@ -100,6 +100,15 @@ and [`docker.ts`](../packages/core/src/rebuild/docker.ts) holds `dockerRunArgs` 
 `DockerClient` interface. A failed stage produces a `RebuildResult` with status `failed`, not
 an exception. See [design-rebuild.md](design-rebuild.md) for the reasons behind this design.
 
+### `policy/`
+
+Reads the optional policy file of the source, `releaseproof.json`.
+[`policy.ts`](../packages/core/src/policy/policy.ts) holds `parsePolicy`, which never throws:
+what it does not understand is listed as a problem and left out. It also holds
+`ACKNOWLEDGEABLE_RULES`, the findings a policy may acknowledge. Nothing here reads a file: the
+clone stage copies the text out of the commit, and `planBuild` picks the file for the package.
+See [policy.md](policy.md) for what the file can set.
+
 ### `diff/`
 
 Compares the release and rebuilt tarballs. `readTarball` in `tarball.ts` reads untrusted tarball
@@ -111,13 +120,16 @@ and `unifiedDiff` for text files.
 
 Turns what the check saw into findings. A rule is a pure function from a `RuleContext` to a list
 of `Finding`, with types in [`types.ts`](../packages/core/src/rules/types.ts). `ALL_RULES` in
-`index.ts` lists the four groups: `provenanceRules`, `manifestRules`, `fileRules` and
-`sourceRules`. `runRules` runs them and sorts the findings. The rule files are
+`index.ts` lists the five groups: `provenanceRules`, `manifestRules`, `fileRules`,
+`sourceRules` and `policyRules`. `runRules` runs them and sorts the findings. The rule files are
 [`provenance.ts`](../packages/core/src/rules/provenance.ts),
 [`manifest.ts`](../packages/core/src/rules/manifest.ts),
 [`files.ts`](../packages/core/src/rules/files.ts),
-[`code.ts`](../packages/core/src/rules/code.ts) and
-[`repository.ts`](../packages/core/src/rules/repository.ts).
+[`code.ts`](../packages/core/src/rules/code.ts),
+[`repository.ts`](../packages/core/src/rules/repository.ts) and
+[`policy.ts`](../packages/core/src/rules/policy.ts).
+[`acknowledge.ts`](../packages/core/src/rules/acknowledge.ts) holds `applyAcknowledgements`,
+which `buildVerdict` runs after the rules to apply what the policy file acknowledges.
 [`added-code.ts`](../packages/core/src/rules/added-code.ts) holds `scanAddedCode`, which the
 file rules use to find risky lines that a release added to a file the source also has.
 [`expectations.ts`](../packages/core/src/rules/expectations.ts) holds what the caller said to

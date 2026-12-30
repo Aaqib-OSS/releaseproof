@@ -1,5 +1,6 @@
 import type { DiffResult } from "../diff/compare.js";
 import type { TarballContents } from "../diff/tarball.js";
+import type { Acknowledgement } from "../policy/policy.js";
 import type { ProvenanceResult } from "../provenance/types.js";
 import type { Expectations } from "./expectations.js";
 
@@ -30,6 +31,32 @@ export interface Finding {
   paths?: string[] | undefined;
   /** Structured details for JSON output (patches, old/new values…). */
   evidence?: Record<string, unknown> | undefined;
+  /**
+   * Set when the policy file in the source acknowledges every path or field the finding
+   * names. The finding is then reported as `info`; `severity` here is what it was before,
+   * and `reasons` has the policy's reason for each path or field.
+   */
+  acknowledged?: { severity: Severity; reasons: Record<string, string> } | undefined;
+}
+
+/** The policy file of the source commit, as far as the rules need it. */
+export interface PolicyContext {
+  /** Path of the file in the source commit; undefined when the commit has none. */
+  file: string | undefined;
+  /** False when policy files are switched off (`--no-policy`); nothing in it counts then. */
+  applied: boolean;
+  /**
+   * True when verified provenance certifies the commit the file was read from. Differences
+   * are only acknowledged then: for a commit that was merely named with `--repo` and
+   * `--commit`, nothing ties the release to the file, and a tarball published with a stolen
+   * token could hide in whatever the file acknowledges.
+   */
+  certified: boolean;
+  /** The file's text, to compare with a copy inside the release. */
+  text: string | undefined;
+  /** What was not understood when the file was read. */
+  problems: string[];
+  acknowledge: Acknowledgement[];
 }
 
 export interface RuleContext {
@@ -44,8 +71,13 @@ export interface RuleContext {
   rebuild: TarballContents | undefined;
   diff: DiffResult | undefined;
   provenance: ProvenanceResult;
-  /** What the user said to expect: `--repo`, `--workflow`, `--ref`. */
+  /**
+   * What to expect of the provenance: `--repo`, `--workflow` and `--ref`. Without `--repo`,
+   * the repository can come from the source's policy file; `repositoryFrom` says which.
+   */
   expectations: Expectations;
+  /** The policy of the source commit. Undefined when no commit was inspected. */
+  policy?: PolicyContext | undefined;
   /** Warnings from the build planner (version mismatch, no lockfile…). */
   rebuildWarnings: string[];
 }

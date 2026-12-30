@@ -184,8 +184,14 @@ parent directories are created; fields are described in [docs/json-report.md](./
 (default `40`; `0` for none), `--offline` to skip refreshing the Sigstore trust root, `--quiet` to suppress progress on
 stderr, `--keep-volume` to inspect the build afterwards, `--no-rebuild` to skip the rebuild
 (no Docker needed; the verdict is then always COULD NOT VERIFY, and the options that configure
-the rebuild are refused). Every rule and severity is
-documented in [docs/rules.md](./docs/rules.md).
+the rebuild are refused), `--no-policy` to ignore the source's policy file. Every rule and
+severity is documented in [docs/rules.md](./docs/rules.md).
+
+A repository can keep its build settings and the differences it knows about in a
+`releaseproof.json` (for example a file the release workflow writes after the build). It is
+read from the source commit, never from the release. Differences are only acknowledged for a
+release with verified provenance, and a critical finding never is. See
+[docs/policy.md](./docs/policy.md).
 
 `--offline` is **not a no-network mode**: only the Sigstore trust root prefers its cache over
 refreshing, and even it is fetched when the cache is missing or expired. Registry requests, GitHub clones, Docker image pulls, dependency downloads
@@ -255,7 +261,7 @@ it however you like (GitHub Pages, a gist, an artifact) and point a shield at it
   comparing it with the release file by file.
 - Checking a tarball on disk before it is published (`--tarball`), against a clean build of
   the commit you name.
-- 45 rules with graded severity ([docs/rules.md](./docs/rules.md)) and a verdict that fails
+- 47 rules with graded severity ([docs/rules.md](./docs/rules.md)) and a verdict that fails
   closed: a failed rebuild is "could not verify", never "safe".
 - Tested against real releases: 11 popular packages rebuild bit-for-bit, 0 false alarms
   ([results](./docs/real-world-results.md)).

@@ -20,6 +20,8 @@ export interface ActionInputs {
   /** Path of a tarball inside the workspace to check instead of a registry version. */
   tarballPath: string | undefined;
   rekor: boolean;
+  /** False to leave releaseproof.json in the source commit unused. */
+  policy: boolean;
   /** False skips the rebuild: provenance and rules only, no Docker, never a match. */
   rebuild: boolean;
   repository: string | undefined;
@@ -97,6 +99,10 @@ export function parseInputs(getInput: GetInput, context: ActionContext): ActionI
   const rekorInput = getInput("rekor").trim().toLowerCase() || "true";
   if (!["true", "false"].includes(rekorInput)) {
     throw new ToolError(`Input "rekor" must be true or false, got "${rekorInput}"`);
+  }
+  const policyInput = getInput("policy").trim().toLowerCase() || "true";
+  if (!["true", "false"].includes(policyInput)) {
+    throw new ToolError(`Input "policy" must be true or false, got "${policyInput}"`);
   }
   const rebuildInput = getInput("rebuild").trim().toLowerCase() || "true";
   if (!["true", "false"].includes(rebuildInput)) {
@@ -211,6 +217,7 @@ export function parseInputs(getInput: GetInput, context: ActionContext): ActionI
     stageId: stageInput || undefined,
     tarballPath: tarballInput ? path.join(context.workspace, tarballInput) : undefined,
     rekor: rekorInput === "true",
+    policy: policyInput === "true",
     rebuild: rebuildInput === "true",
     repository: repoInput || undefined,
     commit: commitInput || undefined,
