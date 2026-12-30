@@ -118,6 +118,8 @@ of `Finding`, with types in [`types.ts`](../packages/core/src/rules/types.ts). `
 [`files.ts`](../packages/core/src/rules/files.ts),
 [`code.ts`](../packages/core/src/rules/code.ts) and
 [`repository.ts`](../packages/core/src/rules/repository.ts).
+[`added-code.ts`](../packages/core/src/rules/added-code.ts) holds `scanAddedCode`, which the
+file rules use to find risky lines that a release added to a file the source also has.
 [`expectations.ts`](../packages/core/src/rules/expectations.ts) holds what the caller said to
 expect of the provenance (`--repo`, `--workflow`, `--ref`) and `refMatches`, which compares a
 ref with a pattern. See [rules.md](rules.md) for the rule ids and severities.

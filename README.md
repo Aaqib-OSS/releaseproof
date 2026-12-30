@@ -255,7 +255,7 @@ it however you like (GitHub Pages, a gist, an artifact) and point a shield at it
   comparing it with the release file by file.
 - Checking a tarball on disk before it is published (`--tarball`), against a clean build of
   the commit you name.
-- 44 rules with graded severity ([docs/rules.md](./docs/rules.md)) and a verdict that fails
+- 45 rules with graded severity ([docs/rules.md](./docs/rules.md)) and a verdict that fails
   closed: a failed rebuild is "could not verify", never "safe".
 - Tested against real releases: 11 popular packages rebuild bit-for-bit, 0 false alarms
   ([results](./docs/real-world-results.md)).
