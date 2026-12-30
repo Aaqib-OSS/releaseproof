@@ -172,6 +172,7 @@ export interface CheckReport {
     registry?: string | undefined;
     /** Base name of the tarball file that was read. Only for a local tarball. */
     file?: string | undefined;
+    sha256: string;
     sha512: string;
     files: number;
   };
@@ -534,6 +535,7 @@ export async function runCheck(
       ...(artifact.origin.kind === "local"
         ? { file: artifact.origin.file }
         : { registry: artifact.origin.registry }),
+      sha256: artifact.digests.sha256Hex,
       sha512: artifact.digests.sha512Hex,
       files: [...release.entries.values()].filter((entry) => entry.kind !== "directory").length,
     },

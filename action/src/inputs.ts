@@ -40,6 +40,8 @@ export interface ActionInputs {
   issueLabels: string[];
   reportPath: string;
   badgePath: string | undefined;
+  /** Where to write the unsigned verification summary; undefined writes none. */
+  vsaPath: string | undefined;
   token: string;
 }
 
@@ -211,6 +213,15 @@ export function parseInputs(getInput: GetInput, context: ActionContext): ActionI
       `Input "badge-path" must be a relative path inside the workspace, got "${badgePathInput}"`,
     );
   }
+  const vsaPathInput = getInput("vsa-path").trim();
+  if (
+    vsaPathInput &&
+    (path.isAbsolute(vsaPathInput) || vsaPathInput.split(/[\\/]/).includes(".."))
+  ) {
+    throw new ToolError(
+      `Input "vsa-path" must be a relative path inside the workspace, got "${vsaPathInput}"`,
+    );
+  }
 
   return {
     spec,
@@ -236,6 +247,7 @@ export function parseInputs(getInput: GetInput, context: ActionContext): ActionI
       .filter((label) => label !== ""),
     reportPath,
     badgePath: badgePathInput || undefined,
+    vsaPath: vsaPathInput || undefined,
     token: getInput("token"),
   };
 }

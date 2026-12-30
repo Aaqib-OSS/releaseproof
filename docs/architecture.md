@@ -154,6 +154,14 @@ Shared output formatting used by both the CLI and the Action. `formatReport` in 
 the plain-text report, and `renderMarkdown` in `markdown.ts` builds the job summary and issue
 body.
 
+### `vsa/`
+
+Turns a finished check into a SLSA verification summary.
+[`vsa.ts`](../packages/core/src/vsa/vsa.ts) holds `buildVerificationSummary`, a pure function
+from a `CheckReport` and a time to an unsigned in-toto statement, and
+`formatVerificationSummary`, which writes it as JSON. The CLI's `--vsa` and the Action's
+`vsa-*` outputs use both. See [vsa.md](vsa.md) for the statement and for how it gets signed.
+
 ## The CLI
 
 [`packages/cli/src/index.ts`](../packages/cli/src/index.ts) is the entry point. It checks the

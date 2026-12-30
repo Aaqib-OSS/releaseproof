@@ -689,6 +689,7 @@ describe("runCheck with a local tarball", () => {
       version: "1.0.0",
       origin: "local",
       file: "fixture-1.0.0.tgz",
+      sha256: computeDigests(await packFixture("clean")).sha256Hex,
       sha512: computeDigests(await packFixture("clean")).sha512Hex,
       files: 5,
     });

@@ -57,6 +57,7 @@ describe("releaseproof CLI", () => {
     const help = check?.helpInformation();
     expect(help).toContain("--no-rekor");
     expect(help).toContain("--report <path>");
+    expect(help).toContain("--vsa <path>");
     expect(help).toContain("--patch-lines <n>");
   });
 
