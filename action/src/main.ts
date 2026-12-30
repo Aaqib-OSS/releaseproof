@@ -140,6 +140,8 @@ export async function runAction(io: ActionIo): Promise<void> {
       registry: inputs.tarballPath ? undefined : inputs.registry,
       repository: inputs.repository,
       commit: inputs.commit,
+      workflow: inputs.workflow,
+      ref: inputs.ref,
       nodeMajor: inputs.nodeMajor,
       image: inputs.image,
       buildCommand: inputs.buildCommand,

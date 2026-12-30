@@ -128,6 +128,11 @@ describe("parseInputs", () => {
       [{ "fail-on": "sometimes" }, /non-zero, differs or never/],
       [{ "create-issue": "yes" }, /true or false/],
       [{ rekor: "sometimes" }, /Input "rekor" must be true or false/],
+      [{ workflow: "release.yml" }, /Input "workflow" must be the path of a workflow file/],
+      [{ workflow: "/abs/.github/workflows/release.yml" }, /Input "workflow" must be the path/],
+      [{ workflow: ".github/workflows/../../x.yml" }, /Input "workflow" must be the path/],
+      [{ ref: "main" }, /Input "ref" must be a full ref or a pattern for one/],
+      [{ ref: "refs/heads/a..b" }, /Input "ref" must be a full ref or a pattern for one/],
       [{ rebuild: "no" }, /Input "rebuild" must be true or false, got "no"/],
       [{ "report-path": "../escape.json" }, /relative path inside the workspace/],
       [{ "report-path": "/tmp/x.json" }, /relative path inside the workspace/],
@@ -173,6 +178,17 @@ describe("parseInputs with a stage id", () => {
   ])("parses rekor input %j to %j", (rekor, expected) => {
     const parsed = parseInputs(inputs({ rekor }), context());
     expect(parsed.rekor).toBe(expected);
+  });
+
+  it("reads the expected workflow and ref, and expects none when they are empty", () => {
+    const given = parseInputs(
+      inputs({ workflow: " ./.github/workflows/release.yml ", ref: " refs/tags/v* " }),
+      context(),
+    );
+    expect(given).toMatchObject({ workflow: ".github/workflows/release.yml", ref: "refs/tags/v*" });
+    const empty = parseInputs(inputs({ workflow: "  ", ref: "" }), context());
+    expect(empty.workflow).toBeUndefined();
+    expect(empty.ref).toBeUndefined();
   });
 
   it.each([
