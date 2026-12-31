@@ -62449,6 +62449,9 @@ async function registryBytes(path15, options = {}) {
 var NAME_RE = /^(@[A-Za-z0-9-~][A-Za-z0-9-._~]*\/)?[A-Za-z0-9-~][A-Za-z0-9-._~]*$/;
 var VERSION_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 var BUILD_METADATA_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\+[0-9A-Za-z.-]+$/;
+function isPackageName(name) {
+  return name.length <= 214 && !/\s/.test(name) && NAME_RE.test(name);
+}
 function parseSpec(input) {
   const at2 = input.lastIndexOf("@");
   if (at2 <= 0) {
@@ -72261,6 +72264,26 @@ function parseNodeMajorOption(value, inputName = "--node") {
     `${inputName} must be a Node.js major version such as 22, got ${JSON.stringify(value)}`
   );
 }
+function parseSourcePackageOption(value, inputName = "--source-package") {
+  if (value === void 0) return void 0;
+  const name = value.trim();
+  if (!isPackageName(name)) {
+    throw new ToolError(
+      `${inputName} must be a package name such as @scope/name, without a version, got ${JSON.stringify(value)}`
+    );
+  }
+  return name;
+}
+function parsePackDirOption(value, inputName = "--pack-dir") {
+  if (value === void 0) return void 0;
+  const parts = value.trim().replace(/^\.\//, "").replace(/\/$/, "").split("/");
+  if (parts.some((part) => part === "" || part === "." || part === "..") || /[\\\p{Cc}]/u.test(value)) {
+    throw new ToolError(
+      `${inputName} must be a directory below the repository root, such as dist/my-package, got ${JSON.stringify(value)}`
+    );
+  }
+  return parts.join("/");
+}
 var PACK_TIME_SCRIPTS = [
   "prepack",
   "prepare",
@@ -72526,16 +72549,27 @@ function managerArgv(manager, ...args) {
   const tool = manager.name === "pnpm" ? "pnpm" : binary;
   return manager.spec ? ["corepack", manager.spec, ...args] : [tool, ...args];
 }
+function baseName(name) {
+  return name.slice(name.indexOf("/") + 1);
+}
+function renameHint(packages, name) {
+  const similar = packages.filter(
+    (pkg) => pkg.name !== void 0 && isPackageName(pkg.name) && baseName(pkg.name) === baseName(name)
+  );
+  const names = [...new Set(similar.map((pkg) => pkg.name))].sort().slice(0, 3);
+  return names.length === 0 ? "" : `; the source has ${names.join(", ")}: if the release is that package under a new name, say so with --source-package`;
+}
 function planBuild(input) {
   const { inspection, target } = input;
   const overrides = input.overrides ?? {};
   if (overrides.image !== void 0) validateImageReference(overrides.image);
   const warnings = [];
-  const candidates = inspection.packages.filter((pkg2) => pkg2.name === target.name);
+  const sourceName = overrides.sourcePackage ?? target.name;
+  const candidates = inspection.packages.filter((pkg2) => pkg2.name === sourceName);
   if (candidates.length === 0) {
     return {
       ok: false,
-      reason: `package ${target.name} was not found in the repository at this commit`
+      reason: `package ${sourceName} was not found in the repository at this commit${overrides.sourcePackage ? "" : renameHint(inspection.packages, target.name)}`
     };
   }
   const pkg = candidates.find((candidate) => candidate.version === target.version) ?? (candidates.length === 1 ? candidates[0] : void 0);
@@ -72543,15 +72577,20 @@ function planBuild(input) {
     const dirs = candidates.map((candidate) => candidate.dir).join(", ");
     return {
       ok: false,
-      reason: `several package.json files are named ${target.name} (${dirs}) and none has version ${target.version}`
+      reason: `several package.json files are named ${sourceName} (${dirs}) and none has version ${target.version}`
     };
   }
-  if (pkg.private) {
-    return { ok: false, reason: `${target.name} at ${pkg.dir} is marked private` };
+  if (pkg.private && overrides.packDir === void 0) {
+    return { ok: false, reason: `${sourceName} at ${pkg.dir} is marked private` };
   }
   if (pkg.version !== target.version) {
     warnings.push(
       `repository has version ${pkg.version ?? "(none)"} at this commit, the release is ${target.version}`
+    );
+  }
+  if (sourceName !== target.name) {
+    warnings.push(
+      `the source names the package ${sourceName}; it was rebuilt as ${target.name} because --source-package says so`
     );
   }
   const project = findProject(inspection, pkg);
@@ -72631,17 +72670,17 @@ function planBuild(input) {
     if (commandFromPolicy !== void 0) {
       policy?.overridden.push("build.command");
     }
-    build = { argv: ["bash", "-lc", overrides.buildCommand], cwd: pkgDir };
+    build = { argv: ["bash", "-c", overrides.buildCommand], cwd: pkgDir };
     buildSource = "--build-command option";
   } else if (policy && commandFromPolicy !== void 0) {
     policy.used.push("build.command");
-    build = { argv: ["bash", "-lc", commandFromPolicy], cwd: pkgDir };
+    build = { argv: ["bash", "-c", commandFromPolicy], cwd: pkgDir };
     buildSource = `${policy.file} in the source`;
   } else if (pkg.scripts?.build) {
     switch (manager.name) {
       case "pnpm":
         build = isWorkspace ? {
-          argv: managerArgv(manager, "--filter", `${target.name}...`, "run", "build"),
+          argv: managerArgv(manager, "--filter", `${sourceName}...`, "run", "build"),
           cwd: rootDir
         } : { argv: managerArgv(manager, "run", "build"), cwd: pkgDir };
         break;
@@ -72653,7 +72692,7 @@ function planBuild(input) {
             "foreach",
             "-Rt",
             "--from",
-            target.name,
+            sourceName,
             "run",
             "build"
           ),
@@ -72686,7 +72725,11 @@ function planBuild(input) {
   }
   const publishDirectory = pkg.publishConfig?.directory;
   let packDir = pkgDir;
-  if (typeof publishDirectory === "string" && publishDirectory !== "") {
+  if (overrides.packDir !== void 0) {
+    packDir = `${REPO_DIR}/${overrides.packDir}`;
+    warnings.push(`packed ${overrides.packDir} instead of ${pkg.dir} because --pack-dir says so`);
+    pack = manager.name === "yarn-berry" ? { argv: ["npm", "pack", "--pack-destination", OUT_DIR], cwd: packDir } : { ...pack, cwd: packDir };
+  } else if (typeof publishDirectory === "string" && publishDirectory !== "") {
     if (publishDirectory.startsWith("/") || publishDirectory.split("/").includes("..")) {
       return {
         ok: false,
@@ -72696,11 +72739,17 @@ function planBuild(input) {
     packDir = `${pkgDir}/${publishDirectory}`;
     pack = { ...pack, cwd: packDir };
   }
+  const setVersion = pkg.version === target.version ? void 0 : target.version;
+  const packedManifest = {
+    ...sourceName !== target.name ? { name: target.name } : {},
+    ...overrides.packDir !== void 0 && setVersion ? { version: setVersion } : {}
+  };
   return {
     ok: true,
     plan: {
       packageDir: pkg.dir,
       packageName: target.name,
+      ...sourceName !== target.name ? { sourceName } : {},
       packageVersion: pkg.version,
       manager,
       nodeMajor: node.major,
@@ -72709,7 +72758,9 @@ function planBuild(input) {
       install,
       installSkipped,
       installExtra,
-      setVersion: pkg.version === target.version ? void 0 : target.version,
+      setVersion,
+      ...overrides.packDir !== void 0 ? { setVersionDir: pkgDir } : {},
+      ...Object.keys(packedManifest).length > 0 ? { packedManifest } : {},
       rebuildDeps,
       build,
       buildSource,
@@ -72829,6 +72880,13 @@ function toolSetup(plan) {
     ""
   ].join("\n");
 }
+var SET_MANIFEST_JS = [
+  'const fs=require("node:fs"),[,name,version]=process.argv;',
+  'const text=fs.readFileSync("package.json","utf8"),json=JSON.parse(text);',
+  "if(name)json.name=name;if(version)json.version=version;",
+  'const indent=/^[{][\\r\\n]+([ \\t]+)/.exec(text)?.[1]??"";',
+  'fs.writeFileSync("package.json",JSON.stringify(json,null,indent)+(text.endsWith("\\n")?"\\n":""));'
+].join("");
 function renderBuildScript(plan) {
   const lines = [
     "set -euo pipefail",
@@ -72842,7 +72900,7 @@ function renderBuildScript(plan) {
     lines.push(
       renderCommand({
         argv: ["npm", "pkg", "set", `version=${plan.setVersion}`],
-        cwd: plan.packDir
+        cwd: plan.setVersionDir ?? plan.packDir
       })
     );
   }
@@ -72853,6 +72911,15 @@ function renderBuildScript(plan) {
   }
   if (plan.build) {
     lines.push(renderCommand(plan.build));
+  }
+  if (plan.packedManifest) {
+    const { name = "", version = "" } = plan.packedManifest;
+    lines.push(
+      renderCommand({
+        argv: ["node", "-e", SET_MANIFEST_JS, "--", name, version],
+        cwd: plan.packDir
+      })
+    );
   }
   lines.push(
     renderCommand(plan.pack),
@@ -74554,7 +74621,9 @@ async function runCheck(options, deps = defaultDeps) {
         overrides: {
           image: options.image,
           nodeMajor: options.nodeMajor,
-          buildCommand: options.buildCommand
+          buildCommand: options.buildCommand,
+          sourcePackage: options.sourcePackage,
+          packDir: options.packDir
         },
         usePolicy: options.policy,
         keepVolume: options.keepVolume,
@@ -75153,7 +75222,7 @@ function parseInputs(getInput2, context4) {
     throw new ToolError(`Input "rebuild" must be true or false, got "${rebuildInput}"`);
   }
   if (rebuildInput === "false") {
-    const given = ["node", "image", "build-command", "memory"].filter(
+    const given = ["node", "image", "build-command", "source-package", "pack-dir", "memory"].filter(
       (name2) => getInput2(name2).trim() !== ""
     );
     if (given.length > 0) {
@@ -75257,6 +75326,11 @@ function parseInputs(getInput2, context4) {
     nodeMajor,
     image: imageInput === "" ? void 0 : validateImageReference(imageInput, 'Input "image"'),
     buildCommand: getInput2("build-command").trim() || void 0,
+    sourcePackage: parseSourcePackageOption(
+      getInput2("source-package").trim() || void 0,
+      'Input "source-package"'
+    ),
+    packDir: parsePackDirOption(getInput2("pack-dir").trim() || void 0, 'Input "pack-dir"'),
     memory: memoryInput,
     failOn: failOnInput,
     createIssue: createIssueInput === "true",
@@ -75407,6 +75481,8 @@ async function runAction(io2) {
       nodeMajor: inputs.nodeMajor,
       image: inputs.image,
       buildCommand: inputs.buildCommand,
+      sourcePackage: inputs.sourcePackage,
+      packDir: inputs.packDir,
       memory: inputs.memory,
       log: (line) => io2.info(line)
     });
